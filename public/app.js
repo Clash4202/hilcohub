@@ -7,14 +7,50 @@ const initials = n => n.split(" ").map(w=>w[0]).slice(0,2).join("");
 let TEAMS=[], PEOPLE=[], ITEMS=[], PMAP={};
 let view = {type:"board", filter:"all", statusFilter:"all", personId:null};
 let currentItem = null;
+let ME = null;
 
-const api = (path, opts) => fetch(path, opts).then(r=>r.json());
+const api = (path, opts) => fetch(path, {credentials:'same-origin', ...opts}).then(async r=>{
+  if(!r.ok) throw Object.assign(new Error('api error'), {status:r.status, body:await r.json().catch(()=>({}))});
+  return r.json();
+});
 const person = id => PMAP[id];
 
 async function boot(){
   [TEAMS, PEOPLE, ITEMS] = await Promise.all([api('/api/teams'), api('/api/people'), api('/api/items')]);
   PMAP = Object.fromEntries(PEOPLE.map(p=>[p.id,p]));
+  try{ ME = await api('/api/me'); }catch(e){ ME = null; }
+  renderWhoami();
+  if(!ME){ showLogin(); return; }
   renderSide(); renderMain();
+}
+
+function renderWhoami(){
+  const el = $("#whoami");
+  if(!ME){ el.style.display="none"; return; }
+  el.style.display="flex";
+  el.innerHTML = `<span class="avatar" style="width:18px;height:18px;font-size:9px;background:${ME.color}">${initials(ME.name)}</span>${ME.name.split(" ")[0]} <a href="#" onclick="logout();return false" style="color:inherit;margin-left:6px;text-decoration:underline">Log out</a>`;
+}
+
+function showLogin(){
+  $("#loginscrim").classList.add("show");
+  $("#loginbox").classList.add("show");
+  $("#loginbox").innerHTML = `<h2>Who are you?</h2>
+    <div class="sub">Pick yourself to see the board and edit your own pipeline. (Prototype login — no password.)</div>
+    ${PEOPLE.map(p=>`<div class="who" onclick="login('${p.id}')">
+      <span class="avatar" style="background:${p.color}">${initials(p.name)}</span>
+      <span><b>${p.name}</b><br><span style="color:var(--muted);font-size:11.5px">${p.role}</span></span></div>`).join("")}`;
+}
+
+async function login(personId){
+  ME = await api('/api/login', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({personId})});
+  $("#loginscrim").classList.remove("show");
+  $("#loginbox").classList.remove("show");
+  renderWhoami(); renderSide(); renderMain();
+}
+
+async function logout(){
+  await api('/api/logout', {method:'POST'});
+  ME = null; renderWhoami(); showLogin();
 }
 
 function renderSide(){
@@ -85,10 +121,12 @@ function renderBoard(){
 function renderPerson(){
   const p=person(view.personId);
   const items=ITEMS.filter(i=>i.owner===p.id);
+  const mine = ME && ME.id===p.id;
   let h=`<div class="pagehead">
      <span class="avatar" style="width:42px;height:42px;font-size:15px;background:${p.color}">${initials(p.name)}</span>
      <div><h1 style="margin-bottom:0">${p.name}</h1></div>
-     <span class="sub">${p.role} · ${TEAMS.find(t=>t.id===p.team).name}</span></div>
+     <span class="sub">${p.role} · ${TEAMS.find(t=>t.id===p.team).name}</span>
+     ${mine ? `<button class="btn" style="margin-left:auto" onclick="createItem()">+ New item</button>` : ''}</div>
    <div class="concept">${p.name.split(" ")[0]}'s personal pipeline — their own "area" inside ClarityHub. The same AI model gives feedback here as everywhere else, so the whole office reads status the same way.</div>
    <div class="board">`;
   STAGES.forEach(st=>{
@@ -107,15 +145,19 @@ function setStatus(s){ view.statusFilter=s; renderBoard(); }
 function openItem(id){
   const it=ITEMS.find(i=>i.id===id); currentItem=it;
   const p=person(it.owner);
+  const mine = ME && ME.id===it.owner;
   $("#dhead").innerHTML=`<div class="deal">${it.deal}</div><h2>${it.title}</h2>
     <span class="pill ${STATUS_CLASS[it.status]}">${STATUS_LABEL[it.status]}</span>`;
   $("#dbody").innerHTML=`
     <div class="kv"><div class="k">Owner</div><div class="v"><span class="avatar" style="width:20px;height:20px;font-size:9px;background:${p.color};display:inline-flex;vertical-align:middle;margin-right:6px">${initials(p.name)}</span>${p.name} · ${p.role}</div></div>
     <div class="kv"><div class="k">Stage</div><div class="v">${it.stage} (${STAGES.join(" → ")})</div></div>
     <div class="kv"><div class="k">Last update</div><div class="v">${it.updated}</div></div>
+    <div id="viewfields">
     <div class="kv"><div class="k">Blocker</div><div class="v">${it.blocker||'<span style="color:var(--green)">None</span>'}</div></div>
     <div class="kv"><div class="k">Next step</div><div class="v">${it.next}</div></div>
     <div class="kv"><div class="k">Context</div><div class="v">${it.note}</div></div>
+    </div>
+    ${mine ? `<div style="margin-top:12px"><button class="btn ghost" onclick="editItem()">✎ Edit (this is your item)</button></div>` : ''}
     <div class="aibox">
       <div class="aihead"><span>✦</span> ClarityHub AI — clarity read</div>
       <div class="aibody" id="aibody">
@@ -124,6 +166,41 @@ function openItem(id){
       </div>
     </div>`;
   $("#scrim").classList.add("show"); $("#drawer").classList.add("show");
+}
+
+function editItem(){
+  const it=currentItem;
+  $("#viewfields").innerHTML=`
+    <div class="editfield"><label>Stage</label><select id="ef-stage">${STAGES.map(s=>`<option ${s===it.stage?'selected':''}>${s}</option>`).join("")}</select></div>
+    <div class="editfield"><label>Status</label><select id="ef-status">${Object.entries(STATUS_LABEL).map(([k,l])=>`<option value="${k}" ${k===it.status?'selected':''}>${l}</option>`).join("")}</select></div>
+    <div class="editfield"><label>Blocker</label><input id="ef-blocker" value="${(it.blocker||'').replace(/"/g,'&quot;')}"></div>
+    <div class="editfield"><label>Next step</label><input id="ef-next" value="${(it.next||'').replace(/"/g,'&quot;')}"></div>
+    <div class="editfield"><label>Context</label><textarea id="ef-note">${it.note||''}</textarea></div>
+    <button class="btn" onclick="saveItem()">Save</button>
+    <button class="btn ghost" onclick="openItem(${it.id})">Cancel</button>`;
+}
+
+async function saveItem(){
+  const it=currentItem;
+  const body={
+    stage:$("#ef-stage").value, status:$("#ef-status").value,
+    blocker:$("#ef-blocker").value, next:$("#ef-next").value, note:$("#ef-note").value,
+    updated:'just now',
+  };
+  try{
+    const updated=await api(`/api/items/${it.id}`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    const idx=ITEMS.findIndex(i=>i.id===it.id); ITEMS[idx]=updated;
+    renderMain(); openItem(it.id);
+  }catch(e){ alert(e.body && e.body.error || 'Could not save — is this your item?'); }
+}
+
+async function createItem(){
+  const title=prompt("New item title:"); if(!title) return;
+  const deal=prompt("Deal / matter name (optional):")||'';
+  const body={title, deal, stage:'Intake', status:'on', updated:'just now', blocker:'', next:'', note:''};
+  const created=await api('/api/items',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  ITEMS.push(created);
+  renderSide(); renderMain();
 }
 function closeDrawer(){ $("#scrim").classList.remove("show"); $("#drawer").classList.remove("show"); }
 

@@ -94,3 +94,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Bl
 .answer{margin-top:12px;background:var(--bluebg);border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.5;white-space:pre-wrap;display:none}
 .answer.show{display:block}
 @media(max-width:760px){.side{display:none}.main{padding:16px}}
+.loginbox{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--panel);border-radius:14px;box-shadow:var(--shadow);padding:24px;width:340px;max-width:92vw;z-index:60;display:none}
+.loginbox.show{display:block}
+.loginbox h2{margin:0 0 4px;font-size:18px;color:var(--navy)}
+.loginbox .sub{color:var(--muted);font-size:12.5px;margin-bottom:16px}
+.loginbox .who{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:9px;cursor:pointer;margin-bottom:8px}
+.loginbox .who:hover{background:var(--bg);border-color:var(--navy2)}
+.editfield{margin-bottom:10px}
+.editfield label{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.editfield input,.editfield select,.editfield textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit}
+.editfield textarea{resize:vertical;min-height:50px}

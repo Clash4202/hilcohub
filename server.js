@@ -1,4 +1,5 @@
 import express from 'express';
+import session from 'express-session';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { existsSync } from 'fs';
@@ -15,7 +16,38 @@ if (!existsSync(DB_PATH)) {
 const db = getDb();
 const app = express();
 app.use(express.json());
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'clarityhub-dev-secret-do-not-use-in-production',
+  resave: false,
+  saveUninitialized: false,
+  cookie: { maxAge: 7 * 24 * 60 * 60 * 1000 },
+}));
 app.use(express.static(join(__dirname, 'public')));
+
+// Simple per-person login: no passwords (capstone demo), just "pick yourself" — the
+// session cookie is what enforces edit ownership afterward.
+function requireAuth(req, res, next) {
+  if (!req.session.personId) return res.status(401).json({ error: 'not logged in' });
+  next();
+}
+
+app.post('/api/login', (req, res) => {
+  const personId = req.body && req.body.personId;
+  const p = db.prepare('SELECT * FROM people WHERE id = ?').get(personId);
+  if (!p) return res.status(400).json({ error: 'unknown person' });
+  req.session.personId = p.id;
+  res.json(p);
+});
+
+app.post('/api/logout', (req, res) => {
+  req.session.destroy(() => res.json({ ok: true }));
+});
+
+app.get('/api/me', (req, res) => {
+  const p = req.session.personId && db.prepare('SELECT * FROM people WHERE id = ?').get(req.session.personId);
+  if (!p) return res.status(401).json({ error: 'not logged in' });
+  res.json(p);
+});
 
 // --- Read APIs ---
 app.get('/api/teams', (req, res) => res.json(db.prepare('SELECT * FROM teams').all()));
@@ -37,19 +69,22 @@ app.get('/api/items/:id', (req, res) => {
 });
 
 // --- Write APIs (it's a real database) ---
-app.post('/api/items', (req, res) => {
+// Items are always created/edited as the logged-in person — owner is never taken from the
+// client, so one person can't write into another person's pipeline.
+app.post('/api/items', requireAuth, (req, res) => {
   const b = req.body || {};
   const info = db.prepare(`INSERT INTO items (owner,title,deal,stage,status,updated,blocker,next,note)
     VALUES (?,?,?,?,?,?,?,?,?)`).run(
-    b.owner, b.title, b.deal || '', b.stage || 'Intake', b.status || 'on',
+    req.session.personId, b.title, b.deal || '', b.stage || 'Intake', b.status || 'on',
     b.updated || 'just now', b.blocker || '', b.next || '', b.note || '');
   res.status(201).json(db.prepare('SELECT * FROM items WHERE id = ?').get(info.lastInsertRowid));
 });
 
-app.patch('/api/items/:id', (req, res) => {
+app.patch('/api/items/:id', requireAuth, (req, res) => {
   const cur = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
   if (!cur) return res.status(404).json({ error: 'not found' });
-  const m = { ...cur, ...req.body };
+  if (cur.owner !== req.session.personId) return res.status(403).json({ error: 'not your item' });
+  const m = { ...cur, ...req.body, owner: cur.owner };
   db.prepare(`UPDATE items SET owner=?,title=?,deal=?,stage=?,status=?,updated=?,blocker=?,next=?,note=? WHERE id=?`)
     .run(m.owner, m.title, m.deal, m.stage, m.status, m.updated, m.blocker, m.next, m.note, m.id);
   res.json(db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id));
