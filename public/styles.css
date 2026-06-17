@@ -123,6 +123,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Bl
 .modalbox .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .modalbox .actions{display:flex;gap:9px;margin-top:6px}
 .editfield{margin-bottom:10px}
+.pwfield{position:relative}
+.pwfield input{padding-right:52px}
+.pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:none;background:none;color:var(--navy2);font-size:11px;font-weight:700;cursor:pointer;padding:6px 8px}
+.pweye:hover{text-decoration:underline}
 .editfield label{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
 .editfield input,.editfield select,.editfield textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit}
 .editfield textarea{resize:vertical;min-height:50px}

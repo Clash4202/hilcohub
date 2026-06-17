@@ -14,11 +14,17 @@ db.exec(readFileSync(join(__dirname, 'schema.sql'), 'utf8'));
 
 // Only teams are seeded — people and items start empty so a real office can add their own
 // people from the login screen ("+ Add yourself") and build their own pipelines from there.
+// Team list mirrors Hilco Real Estate's actual service lines (hilcoglobal.com/real-estate/):
+// Brokerage, Real Estate Capital (HREC), Appraisal, Asset Management, Lease Advisory, and
+// Receivership & Fiduciary Services — plus an Interns/Capstone team for this prototype.
 const teams = [
-  ['brk', 'Brokerage', '#2E6FA8'],
-  ['val', 'Valuation & Advisory', '#1f9d6b'],
-  ['cap', 'Capital Markets', '#8a5cc4'],
-  ['int', 'Interns / Capstone', '#c98a17'],
+  ['brk',   'Brokerage', '#2E6FA8'],
+  ['cap',   'Real Estate Capital (HREC)', '#8a5cc4'],
+  ['app',   'Appraisal', '#1f9d6b'],
+  ['mgmt',  'Asset Management', '#3a6ea5'],
+  ['lease', 'Lease Advisory', '#46b487'],
+  ['rfs',   'Receivership & Fiduciary Services', '#a85c9c'],
+  ['int',   'Interns / Capstone', '#c98a17'],
 ];
 
 const insTeam = db.prepare('INSERT INTO teams (id,name,color) VALUES (?,?,?)');

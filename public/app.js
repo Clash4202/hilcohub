@@ -69,11 +69,20 @@ function showPasswordStep(personId){
   const p=PMAP[personId];
   $("#loginbox").innerHTML = `<h2><span class="avatar" style="background:${p.color}">${initials(p.name)}</span> ${p.name}</h2>
     <div class="sub">Enter your password to continue.</div>
-    <div class="editfield"><label>Password</label><input type="password" id="lp-password" onkeydown="if(event.key==='Enter')submitLogin('${personId}')"></div>
+    <div class="editfield"><label>Password</label>
+      <div class="pwfield"><input type="password" id="lp-password" onkeydown="if(event.key==='Enter')submitLogin('${personId}')">
+        <button type="button" class="pweye" onclick="togglePw('lp-password',this)">show</button></div></div>
     <div id="lp-error" style="color:var(--red);font-size:12px;margin-bottom:8px"></div>
     <button class="btn" onclick="submitLogin('${personId}')">Log in</button>
     <button class="btn ghost" onclick="showLogin()">Back</button>`;
   setTimeout(()=>$("#lp-password")?.focus(), 0);
+}
+
+function togglePw(id, btn){
+  const input=$("#"+id);
+  const show = input.type==='password';
+  input.type = show ? 'text' : 'password';
+  btn.textContent = show ? 'hide' : 'show';
 }
 
 async function submitLogin(personId){
@@ -93,8 +102,12 @@ function showAddPerson(){
     <div class="editfield"><label>Name</label><input id="np-name" placeholder="e.g. Jordan Lee"></div>
     <div class="editfield"><label>Role</label><input id="np-role" placeholder="e.g. Acquisitions Analyst"></div>
     <div class="editfield"><label>Team</label><select id="np-team">${TEAMS.map(t=>`<option value="${t.id}">${t.name}</option>`).join("")}</select></div>
-    <div class="editfield"><label>Password (min 4 characters)</label><input type="password" id="np-password"></div>
-    <div class="editfield"><label>Confirm password</label><input type="password" id="np-password2"></div>
+    <div class="editfield"><label>Password (min 4 characters)</label>
+      <div class="pwfield"><input type="password" id="np-password">
+        <button type="button" class="pweye" onclick="togglePw('np-password',this)">show</button></div></div>
+    <div class="editfield"><label>Confirm password</label>
+      <div class="pwfield"><input type="password" id="np-password2">
+        <button type="button" class="pweye" onclick="togglePw('np-password2',this)">show</button></div></div>
     <div id="np-error" style="color:var(--red);font-size:12px;margin-bottom:8px"></div>
     <button class="btn" onclick="addPerson()">Join HilcoHub</button>
     ${PEOPLE.length ? `<button class="btn ghost" onclick="showLogin()">Back</button>` : ''}`;
