@@ -5,6 +5,7 @@ import { dirname, join } from 'path';
 import { existsSync } from 'fs';
 import { getDb, DB_PATH } from './src/db.js';
 import { itemFeedback, askAcross } from './src/ai.js';
+import { fetchDealRecord } from './src/salesforce.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -114,12 +115,20 @@ app.patch('/api/items/:id', requireAuth, (req, res) => {
   res.json(db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id));
 });
 
+// --- Salesforce (read-only) ---
+app.get('/api/items/:id/salesforce', async (req, res) => {
+  const item = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
+  if (!item) return res.status(404).json({ error: 'not found' });
+  res.json(await fetchDealRecord(item.deal));
+});
+
 // --- AI APIs (one model, every pipeline) ---
 app.post('/api/items/:id/feedback', async (req, res) => {
   const item = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
   if (!item) return res.status(404).json({ error: 'not found' });
   const owner = db.prepare('SELECT * FROM people WHERE id = ?').get(item.owner);
-  res.json(await itemFeedback(item, owner ? owner.name : item.owner));
+  const sfRecord = await fetchDealRecord(item.deal);
+  res.json(await itemFeedback(item, owner ? owner.name : item.owner, sfRecord));
 });
 
 app.post('/api/ask', async (req, res) => {
@@ -129,7 +138,11 @@ app.post('/api/ask', async (req, res) => {
   const rows = db.prepare('SELECT * FROM items').all();
   const byId = Object.fromEntries(people.map(p => [p.id, p.name]));
   const items = rows.map(i => ({ ...i, ownerName: byId[i.owner] || i.owner }));
-  res.json(await askAcross(q, people, items, buildDependencies(items)));
+  const deals = [...new Set(items.map(i => i.deal).filter(Boolean))];
+  const sfByDeal = Object.fromEntries(
+    (await Promise.all(deals.map(async d => [d, await fetchDealRecord(d)]))).filter(([, r]) => r)
+  );
+  res.json(await askAcross(q, people, items, buildDependencies(items), sfByDeal));
 });
 
 // Cross-pipeline dependency chains, derived from "Item #N" references in each item's note.

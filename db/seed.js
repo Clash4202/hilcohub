@@ -9,6 +9,9 @@ const db = getDb();
 
 db.exec(readFileSync(join(__dirname, 'schema.sql'), 'utf8'));
 db.exec('DELETE FROM items; DELETE FROM people; DELETE FROM teams;');
+// Reset the items autoincrement counter so item ids restart at 1 on every reseed —
+// item notes reference fixed ids like "Item #1", which must match across reseeds.
+db.exec("DELETE FROM sqlite_sequence WHERE name='items'");
 
 const teams = [
   ['brk', 'Brokerage', '#2E6FA8'],

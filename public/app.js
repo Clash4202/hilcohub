@@ -175,6 +175,7 @@ function openItem(id){
     <div class="kv"><div class="k">Context</div><div class="v">${it.note}</div></div>
     </div>
     ${mine ? `<div style="margin-top:12px"><button class="btn ghost" onclick="editItem()">✎ Edit (this is your item)</button></div>` : ''}
+    <div id="sfbox"></div>
     <div class="aibox">
       <div class="aihead"><span>✦</span> ClarityHub AI — clarity read</div>
       <div class="aibody" id="aibody">
@@ -183,6 +184,22 @@ function openItem(id){
       </div>
     </div>`;
   $("#scrim").classList.add("show"); $("#drawer").classList.add("show");
+  loadSalesforce(it.id);
+}
+
+async function loadSalesforce(itemId){
+  const sf = await api(`/api/items/${itemId}/salesforce`);
+  if(!sf){ $("#sfbox").innerHTML=''; return; }
+  $("#sfbox").innerHTML = `<div class="aibox" style="margin-top:14px">
+    <div class="aihead" style="background:linear-gradient(90deg,#3a6ea5,#5a8ec0)"><span>☁</span> Salesforce deal context (read-only)</div>
+    <div class="aibody">
+      <div class="kv"><div class="k">Account</div><div class="v">${sf.accountName}</div></div>
+      <div class="kv"><div class="k">Stage</div><div class="v">${sf.stageName}</div></div>
+      <div class="kv"><div class="k">Amount</div><div class="v">$${sf.amount.toLocaleString()}</div></div>
+      <div class="kv"><div class="k">Close date</div><div class="v">${sf.closeDate}</div></div>
+      <div class="note">Pulled from Salesforce for context only — ClarityHub never writes back to the deal record.</div>
+    </div>
+  </div>`;
 }
 
 function editItem(){
