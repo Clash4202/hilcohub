@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s);
 const initials = n => n.split(" ").map(w=>w[0]).slice(0,2).join("");
 
 let TEAMS=[], PEOPLE=[], ITEMS=[], PMAP={};
-let view = {type:"board", filter:"all", statusFilter:"all", personId:null};
+let view = {type:"home", filter:"all", statusFilter:"all", personId:null};
 let currentItem = null;
 let ME = null;
 
@@ -128,9 +128,16 @@ async function logout(){
   ME = null; renderWhoami(); showLogin();
 }
 
+function renderTopNav(){
+  const el=$("#topnav"); if(!el) return;
+  const items=[["home","⌂","Home"],["board","▦","Team Board"],["everything","✦","AskHilco"]];
+  el.innerHTML=items.map(([type,ic,label])=>
+    `<div class="topnavbtn ${view.type===type?'active':''}" onclick="go('${type}')"><span class="ic">${ic}</span>${label}</div>`
+  ).join("");
+}
+
 function renderSide(){
-  let h=`<div class="navitem ${view.type==='board'?'active':''}" onclick="go('board')"><span class="ic">▦</span>Team Board</div>
-  <div class="navitem ${view.type==='everything'?'active':''}" onclick="go('everything')"><span class="ic">✦</span>AskHilco</div>`;
+  let h='';
   TEAMS.forEach(t=>{
     h+=`<div class="grouphead">${t.name}</div>`;
     PEOPLE.filter(p=>p.team===t.id).forEach(p=>{
@@ -143,6 +150,7 @@ function renderSide(){
     });
   });
   $("#side").innerHTML=h;
+  renderTopNav();
 }
 
 function cardHTML(it){
@@ -160,9 +168,27 @@ function cardHTML(it){
 }
 
 function renderMain(){
+  if(view.type==='home') return renderHome();
   if(view.type==='board') return renderBoard();
   if(view.type==='everything') return renderEverything();
   renderPerson();
+}
+
+function renderHome(){
+  const on=ITEMS.filter(i=>i.status==='on').length, risk=ITEMS.filter(i=>i.status==='risk').length, block=ITEMS.filter(i=>i.status==='block').length;
+  let h=`<div class="pagehead"><h1>Welcome${ME?`, ${ME.name.split(" ")[0]}`:''}</h1><span class="sub">an ORIX company</span></div>
+  <div class="concept">HilcoHub gives one AI model a clear, consistent read on every person's work pipeline — everyone in the office can see where things stand. AskHilco goes further, answering questions across HilcoHub, Salesforce, Box, and Outlook in one place.</div>
+  <div class="stats">
+    <div class="stat g"><div class="n">${on}</div><div class="l">On track</div></div>
+    <div class="stat a"><div class="n">${risk}</div><div class="l">At risk</div></div>
+    <div class="stat r"><div class="n">${block}</div><div class="l">Blocked</div></div>
+    <div class="stat"><div class="n">${PEOPLE.length}</div><div class="l">People</div></div>
+  </div>
+  <div class="filters" style="margin-top:18px">
+    <span class="chip active" onclick="go('board')" style="cursor:pointer">▦ Go to Team Board</span>
+    <span class="chip active" onclick="go('everything')" style="cursor:pointer">✦ Go to AskHilco</span>
+  </div>`;
+  $("#main").innerHTML=h;
 }
 
 function renderBoard(){
