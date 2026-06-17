@@ -210,7 +210,7 @@ function renderBoard(){
   if(view.statusFilter!=='all') items=items.filter(i=>i.status===view.statusFilter);
   const on=ITEMS.filter(i=>i.status==='on').length, risk=ITEMS.filter(i=>i.status==='risk').length, block=ITEMS.filter(i=>i.status==='block').length;
   let h=`<div class="pagehead"><h1>Team Board</h1><span class="sub">Everyone's work, in one shared view</span></div>
-  <div class="concept">One AI model powers every person's pipeline — <b>separate areas, one brain</b>. Anyone in the office can see where each piece of work stands, what's blocking it, and what's next. HilcoHub sits alongside Salesforce, not on top of the deal record.</div>
+  <div class="concept">One AI model powers every person's pipeline — <b>separate workspaces, one brain</b>. Anyone in the office can see where each piece of work stands, what's blocking it, and what's next. HilcoHub sits alongside Salesforce, not on top of the deal record.</div>
   <div class="stats">
     <div class="stat g"><div class="n">${on}</div><div class="l">On track</div></div>
     <div class="stat a"><div class="n">${risk}</div><div class="l">At risk</div></div>
@@ -246,7 +246,7 @@ function renderPerson(){
      <div><h1 style="margin-bottom:0">${p.name}</h1></div>
      <span class="sub">${p.role} · ${TEAMS.find(t=>t.id===p.team).name}</span>
      ${mine ? `<button class="btn" style="margin-left:auto" onclick="createItem()">+ New item</button>` : ''}</div>
-   <div class="concept">${p.name.split(" ")[0]}'s personal pipeline — their own "area" inside HilcoHub. The same AI model gives feedback here as everywhere else, so the whole office reads status the same way.</div>
+   <div class="concept">${p.name.split(" ")[0]}'s personal pipeline — their own workspace inside HilcoHub. The same AI model gives feedback here as everywhere else, so the whole office reads status the same way.</div>
    <div class="board">`;
   STAGES.forEach(st=>{
     const col=items.filter(i=>i.stage===st);

@@ -3,10 +3,10 @@
 A unified AI workflow-visibility platform. **One AI model, every pipeline, total clarity.**
 
 Built as the prototype for an internship capstone at Hilco Real Estate. Each person gets
-their own work "pipeline" (their *area*), but everyone can see across all of them on a shared
-Team Board. The same embedded AI model gives a clear, consistent "clarity read" on any work
-item — where it stands, what's blocking it, and what's next — so the whole office reads status
-the same way.
+their own work "pipeline" (their *workspace*), but everyone can see across all of them on a
+shared Team Board. The same embedded AI model gives a clear, consistent "clarity read" on any
+work item — where it stands, what's blocking it, and what's next — so the whole office reads
+status the same way.
 
 HilcoHub is designed to sit **alongside Salesforce**, not replace it: Salesforce tracks the
 deal/account record; HilcoHub tracks each person's work across every function and turns it
