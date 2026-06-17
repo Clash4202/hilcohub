@@ -68,6 +68,27 @@ app.get('/api/items/:id', (req, res) => {
   res.json(item);
 });
 
+// --- Live updates (Server-Sent Events) ---
+// Every connected browser gets a push the moment any item changes, so the board stays
+// current without polling or a websocket dependency.
+const sseClients = new Set();
+
+app.get('/api/events', (req, res) => {
+  res.writeHead(200, {
+    'content-type': 'text/event-stream',
+    'cache-control': 'no-cache',
+    connection: 'keep-alive',
+  });
+  res.write('retry: 2000\n\n');
+  sseClients.add(res);
+  req.on('close', () => sseClients.delete(res));
+});
+
+function broadcast(event, payload) {
+  const msg = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
+  for (const client of sseClients) client.write(msg);
+}
+
 // --- Write APIs (it's a real database) ---
 // Items are always created/edited as the logged-in person — owner is never taken from the
 // client, so one person can't write into another person's pipeline.
@@ -77,7 +98,9 @@ app.post('/api/items', requireAuth, (req, res) => {
     VALUES (?,?,?,?,?,?,?,?,?)`).run(
     req.session.personId, b.title, b.deal || '', b.stage || 'Intake', b.status || 'on',
     b.updated || 'just now', b.blocker || '', b.next || '', b.note || '');
-  res.status(201).json(db.prepare('SELECT * FROM items WHERE id = ?').get(info.lastInsertRowid));
+  const created = db.prepare('SELECT * FROM items WHERE id = ?').get(info.lastInsertRowid);
+  broadcast('item-changed', { id: created.id });
+  res.status(201).json(created);
 });
 
 app.patch('/api/items/:id', requireAuth, (req, res) => {
@@ -87,6 +110,7 @@ app.patch('/api/items/:id', requireAuth, (req, res) => {
   const m = { ...cur, ...req.body, owner: cur.owner };
   db.prepare(`UPDATE items SET owner=?,title=?,deal=?,stage=?,status=?,updated=?,blocker=?,next=?,note=? WHERE id=?`)
     .run(m.owner, m.title, m.deal, m.stage, m.status, m.updated, m.blocker, m.next, m.note, m.id);
+  broadcast('item-changed', { id: Number(req.params.id) });
   res.json(db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id));
 });
 

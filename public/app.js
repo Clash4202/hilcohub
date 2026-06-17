@@ -20,8 +20,25 @@ async function boot(){
   PMAP = Object.fromEntries(PEOPLE.map(p=>[p.id,p]));
   try{ ME = await api('/api/me'); }catch(e){ ME = null; }
   renderWhoami();
+  connectLive();
   if(!ME){ showLogin(); return; }
   renderSide(); renderMain();
+}
+
+let editing = false;
+
+function connectLive(){
+  const es = new EventSource('/api/events');
+  es.addEventListener('item-changed', async ()=>{
+    ITEMS = await api('/api/items');
+    renderSide();
+    if(editing) return; // don't clobber an in-progress edit
+    renderMain();
+    if(currentItem && $("#drawer").classList.contains("show")){
+      const fresh = ITEMS.find(i=>i.id===currentItem.id);
+      if(fresh) openItem(fresh.id);
+    }
+  });
 }
 
 function renderWhoami(){
@@ -169,6 +186,7 @@ function openItem(id){
 }
 
 function editItem(){
+  editing = true;
   const it=currentItem;
   $("#viewfields").innerHTML=`
     <div class="editfield"><label>Stage</label><select id="ef-stage">${STAGES.map(s=>`<option ${s===it.stage?'selected':''}>${s}</option>`).join("")}</select></div>
@@ -177,7 +195,7 @@ function editItem(){
     <div class="editfield"><label>Next step</label><input id="ef-next" value="${(it.next||'').replace(/"/g,'&quot;')}"></div>
     <div class="editfield"><label>Context</label><textarea id="ef-note">${it.note||''}</textarea></div>
     <button class="btn" onclick="saveItem()">Save</button>
-    <button class="btn ghost" onclick="openItem(${it.id})">Cancel</button>`;
+    <button class="btn ghost" onclick="editing=false;openItem(${it.id})">Cancel</button>`;
 }
 
 async function saveItem(){
@@ -190,6 +208,7 @@ async function saveItem(){
   try{
     const updated=await api(`/api/items/${it.id}`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
     const idx=ITEMS.findIndex(i=>i.id===it.id); ITEMS[idx]=updated;
+    editing=false;
     renderMain(); openItem(it.id);
   }catch(e){ alert(e.body && e.body.error || 'Could not save — is this your item?'); }
 }
@@ -202,7 +221,7 @@ async function createItem(){
   ITEMS.push(created);
   renderSide(); renderMain();
 }
-function closeDrawer(){ $("#scrim").classList.remove("show"); $("#drawer").classList.remove("show"); }
+function closeDrawer(){ editing=false; $("#scrim").classList.remove("show"); $("#drawer").classList.remove("show"); }
 
 async function getFeedback(){
   const it=currentItem;
