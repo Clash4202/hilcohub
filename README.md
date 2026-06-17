@@ -16,15 +16,20 @@ into plain-language status and feedback.
 
 - **Node.js 22.5 or newer** (uses Node's built-in SQLite — no native build, nothing to compile).
 
+The app has two parts: a **Team Board** (per-person pipelines + AI clarity reads) and
+**Ask Everything**, a single chat that reasons across ClarityHub, Salesforce, Box, and
+Outlook — so "is someone free?" or "where does a deal stand?" doesn't require checking
+three different tools.
+
 ## Quick start
 
 ```bash
 npm install        # installs Express
-npm run seed       # creates clarityhub.db with the sample Hilco data
+npm run seed       # creates clarityhub.db (teams only — no people/items, add yourself in the UI)
 npm start          # serves the app at http://localhost:3000
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000 and add yourself from the login screen.
 
 ## Enabling live AI
 
@@ -50,46 +55,63 @@ server.js          Express server: REST API, sessions, SSE, serves the frontend
 src/db.js          SQLite connection (node:sqlite)
 src/ai.js          The "one model" — calls Claude, with a rule-based fallback
 src/salesforce.js  Read-only Salesforce deal context (mocked — see file for the swap point)
+src/box.js         Read-only Box file listing per deal (mocked — see file for the swap point)
+src/outlook.js     Read-only Outlook availability per person (mocked — see file for the swap point)
+src/mockRandom.js  Deterministic PRNG so mocked records are stable per deal/person, not random
 db/schema.sql      teams / people / items tables
-db/seed.js         Seeds the sample Hilco Real Estate data
+db/seed.js         Seeds teams only — people/items are added through the app
 ```
 
-### Login
+### Login & adding people
 
-There's no password — pick yourself from the people list on first load. The session cookie
-that creates is what the server uses to enforce that you can only edit your own items
-(everyone can still *view* every pipeline on the shared board).
+There's no password — pick yourself from the people list, or "+ Add someone new" if you're
+not on it yet (name, role, team). The session cookie that creates is what the server uses to
+enforce that you can only edit your own items (everyone can still *view* every pipeline on
+the shared board, and delete only their own items).
 
 ### Live updates
 
-The board and item drawer update automatically when anyone edits an item, via a Server-Sent
-Events stream (`GET /api/events`) — no manual refresh, no websocket dependency.
+The board, item drawer, and people list update automatically when anyone makes a change, via
+a Server-Sent Events stream (`GET /api/events`) — no manual refresh, no websocket dependency.
 
-### Salesforce sync (read-only, mocked)
+### Salesforce / Box / Outlook sync (read-only, mocked)
 
-`src/salesforce.js` returns deal/account context (account name, stage, amount, close date)
-keyed by deal name, and that context is fed into both AI endpoints as background — the AI
-is explicitly told never to suggest writing back to Salesforce. It's mocked because this
-prototype doesn't have live Salesforce sandbox credentials; `fetchDealRecord()` is the single
-function to swap for a real SOQL/REST call later.
+`src/salesforce.js`, `src/box.js`, and `src/outlook.js` each expose one function
+(`fetchDealRecord`, `fetchDealFiles`, `fetchAvailability`) that returns deterministic mock
+data keyed by deal name or person id — same input always returns the same record, so the demo
+feels stable. None of this is real Salesforce/Box/Outlook data; swapping in the real API later
+means rewriting the body of that one function per file (SOQL query, Box API search, Microsoft
+Graph calendar call) while every caller stays the same. All three are explicitly read-only —
+the AI is told never to suggest writing back to any of them.
+
+### Ask Everything
+
+A second top-level tab, separate from the Team Board, with a chat interface backed by
+`POST /api/everything/ask`. It pulls ClarityHub pipeline data plus Salesforce/Box/Outlook
+mock context into one AI call so a question like "is Maria free Thursday?" or "where does the
+Riverside deal stand?" can be answered without checking three different tools. Answers cite
+which source backed each claim.
 
 ### API
 
-| Method | Path                       | Purpose                                          |
-|--------|----------------------------|---------------------------------------------------|
-| POST   | `/api/login`                | Log in as a person (`{personId}`, no password)    |
-| POST   | `/api/logout`               | Log out                                            |
-| GET    | `/api/me`                   | Current logged-in person                           |
-| GET    | `/api/teams`               | List teams                                        |
-| GET    | `/api/people`              | List people                                       |
-| GET    | `/api/items`               | List items (`?owner=` `?status=` filters)         |
-| GET    | `/api/items/:id`           | One item                                          |
-| POST   | `/api/items`               | Create an item (owned by you; requires login)     |
-| PATCH  | `/api/items/:id`           | Update an item (only if you own it)               |
-| GET    | `/api/items/:id/salesforce` | Read-only Salesforce deal context for one item    |
-| GET    | `/api/events`               | Server-Sent Events stream for live board updates  |
-| POST   | `/api/items/:id/feedback`  | AI clarity read for one item                      |
-| POST   | `/api/ask`                 | AI answer across every pipeline                   |
+| Method | Path                         | Purpose                                            |
+|--------|------------------------------|-----------------------------------------------------|
+| POST   | `/api/login`                 | Log in as a person (`{personId}`, no password)       |
+| POST   | `/api/logout`                | Log out                                              |
+| GET    | `/api/me`                    | Current logged-in person                             |
+| GET    | `/api/teams`                 | List teams                                           |
+| GET    | `/api/people`                | List people                                          |
+| POST   | `/api/people`                | Add a new person (`{name, role, team}`)               |
+| GET    | `/api/items`                 | List items (`?owner=` `?status=` filters)            |
+| GET    | `/api/items/:id`             | One item                                             |
+| POST   | `/api/items`                 | Create an item (owned by you; requires login)        |
+| PATCH  | `/api/items/:id`             | Update an item (only if you own it)                  |
+| DELETE | `/api/items/:id`             | Delete an item (only if you own it)                  |
+| GET    | `/api/items/:id/salesforce`  | Read-only Salesforce deal context for one item       |
+| GET    | `/api/events`                | Server-Sent Events stream for live updates           |
+| POST   | `/api/items/:id/feedback`    | AI clarity read for one item                         |
+| POST   | `/api/ask`                   | AI answer across every pipeline                      |
+| POST   | `/api/everything/ask`        | AI answer across ClarityHub + Salesforce + Box + Outlook |
 
 ## Environment variables
 

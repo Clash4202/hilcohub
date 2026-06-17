@@ -99,7 +99,8 @@ async function logout(){
 }
 
 function renderSide(){
-  let h=`<div class="navitem ${view.type==='board'?'active':''}" onclick="go('board')"><span class="ic">▦</span>Team Board</div>`;
+  let h=`<div class="navitem ${view.type==='board'?'active':''}" onclick="go('board')"><span class="ic">▦</span>Team Board</div>
+  <div class="navitem ${view.type==='everything'?'active':''}" onclick="go('everything')"><span class="ic">✦</span>Ask Everything</div>`;
   TEAMS.forEach(t=>{
     h+=`<div class="grouphead">${t.name}</div>`;
     PEOPLE.filter(p=>p.team===t.id).forEach(p=>{
@@ -128,7 +129,11 @@ function cardHTML(it){
   </div>`;
 }
 
-function renderMain(){ view.type==='board' ? renderBoard() : renderPerson(); }
+function renderMain(){
+  if(view.type==='board') return renderBoard();
+  if(view.type==='everything') return renderEverything();
+  renderPerson();
+}
 
 function renderBoard(){
   let items=ITEMS.slice();
@@ -181,6 +186,55 @@ function renderPerson(){
   });
   h+=`</div>`;
   $("#main").innerHTML=h;
+}
+
+const SUGGESTIONS = [
+  "Is anyone free this afternoon?",
+  "Where does the biggest deal in the pipeline stand?",
+  "What's blocked right now, and what would unblock it?",
+  "What documents do we have for any deal in progress?",
+];
+let EVERYTHING_MESSAGES = [];
+
+function renderEverything(){
+  let h=`<div class="pagehead"><h1>Ask Everything</h1><span class="sub">One chat across ClarityHub, Salesforce, Box, and Outlook</span></div>
+  <div class="concept">Ask who's free, where a deal stands, or what documents exist — ClarityHub reads all four sources read-only and answers in one place, citing where each fact came from. Nothing is ever written back.</div>
+  <div class="chatwrap">
+    <div class="chatlog" id="chatlog">
+      ${EVERYTHING_MESSAGES.length===0 ? `<div class="chatempty">
+        <div class="sub" style="margin-bottom:10px">Try asking:</div>
+        ${SUGGESTIONS.map(s=>`<span class="chip" onclick="askSuggestion('${s.replace(/'/g,"\\'")}')">${s}</span>`).join("")}
+      </div>` : EVERYTHING_MESSAGES.map(chatBubble).join("")}
+    </div>
+    <div class="chatinputbar">
+      <input id="everyq" placeholder="Ask about anyone, any deal, any document…" onkeydown="if(event.key==='Enter')sendEverything()">
+      <button class="btn" id="everybtn" onclick="sendEverything()">Send</button>
+    </div>
+  </div>`;
+  $("#main").innerHTML=h;
+  const log=$("#chatlog"); if(log) log.scrollTop=log.scrollHeight;
+}
+
+function chatBubble(m){
+  if(m.thinking) return `<div class="msg ai"><div class="bubble thinking"><span class="spin"></span>Reading ClarityHub, Salesforce, Box, and Outlook…</div></div>`;
+  return `<div class="msg ${m.role}"><div class="bubble">${m.text}${m.role==='ai'?`<div class="note">${m.live?'Live — Salesforce, Box, Outlook, ClarityHub':'Rule-based fallback — set ANTHROPIC_API_KEY for live AI'}</div>`:''}</div></div>`;
+}
+
+function askSuggestion(text){ $("#everyq").value=text; sendEverything(); }
+
+async function sendEverything(){
+  const input=$("#everyq"); const q=input.value.trim(); if(!q) return;
+  EVERYTHING_MESSAGES.push({role:'user', text:q});
+  EVERYTHING_MESSAGES.push({role:'ai', thinking:true});
+  input.value='';
+  renderEverything();
+  try{
+    const r=await api('/api/everything/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:q})});
+    EVERYTHING_MESSAGES[EVERYTHING_MESSAGES.length-1]={role:'ai', text:r.answer, live:r.live};
+  }catch(e){
+    EVERYTHING_MESSAGES[EVERYTHING_MESSAGES.length-1]={role:'ai', text:'Error reaching the AI service.', live:false};
+  }
+  renderEverything();
 }
 
 function go(type,pid){ view.type=type; if(pid)view.personId=pid; renderSide(); renderMain(); window.scrollTo(0,0); }

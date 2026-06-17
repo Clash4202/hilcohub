@@ -4,8 +4,10 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { existsSync } from 'fs';
 import { getDb, DB_PATH } from './src/db.js';
-import { itemFeedback, askAcross } from './src/ai.js';
+import { itemFeedback, askAcross, askEverything } from './src/ai.js';
 import { fetchDealRecord } from './src/salesforce.js';
+import { fetchDealFiles } from './src/box.js';
+import { fetchAvailability } from './src/outlook.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -175,6 +177,30 @@ app.post('/api/ask', async (req, res) => {
     (await Promise.all(deals.map(async d => [d, await fetchDealRecord(d)]))).filter(([, r]) => r)
   );
   res.json(await askAcross(q, people, items, buildDependencies(items), sfByDeal));
+});
+
+// --- Ask Everything: ClarityHub + Salesforce + Box + Outlook in one chat ---
+app.post('/api/everything/ask', async (req, res) => {
+  const q = (req.body && req.body.question || '').trim();
+  if (!q) return res.status(400).json({ error: 'question required' });
+  const people = db.prepare('SELECT id,name,role,team FROM people').all();
+  const rows = db.prepare('SELECT * FROM items').all();
+  const byId = Object.fromEntries(people.map(p => [p.id, p.name]));
+  const items = rows.map(i => ({ ...i, ownerName: byId[i.owner] || i.owner }));
+  const deals = [...new Set(items.map(i => i.deal).filter(Boolean))];
+
+  const [sfPairs, boxPairs, outlookPairs] = await Promise.all([
+    Promise.all(deals.map(async d => [d, await fetchDealRecord(d)])),
+    Promise.all(deals.map(async d => [d, await fetchDealFiles(d)])),
+    Promise.all(people.map(async p => [p.id, await fetchAvailability(p.id)])),
+  ]);
+  const salesforceByDeal = Object.fromEntries(sfPairs.filter(([, r]) => r));
+  const boxByDeal = Object.fromEntries(boxPairs.filter(([, files]) => files.length));
+  const outlookByPerson = Object.fromEntries(outlookPairs);
+
+  res.json(await askEverything(q, {
+    people, items, dependencies: buildDependencies(items), salesforceByDeal, boxByDeal, outlookByPerson,
+  }));
 });
 
 // Cross-pipeline dependency chains, derived from "Item #N" references in each item's note.

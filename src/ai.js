@@ -86,3 +86,46 @@ export async function askAcross(question, people, items, dependencies = [], sale
   }
   return { answer, live: false };
 }
+
+// "Ask Everything" — one chat that reasons across ClarityHub pipelines plus read-only
+// Salesforce, Box, and Outlook context, so a teammate doesn't have to check three other
+// tools to find out where something stands or whether someone's free.
+export async function askEverything(question, context) {
+  const { people, items, dependencies, salesforceByDeal, boxByDeal, outlookByPerson } = context;
+  const system = `You are ClarityHub's "Ask Everything" assistant at Hilco Real Estate. You can see, read-only:
+- ClarityHub: every person's work pipeline items, stages, blockers, and cross-pipeline dependencies
+- Salesforce: deal/account stage, amount, close date
+- Box: which documents exist for each deal
+- Outlook: each person's busy calendar blocks for today and tomorrow
+
+Answer the question in 2-5 sentences, plain language, citing which source(s) backed each claim like "(Outlook)" or "(Salesforce)". If asked whether someone is free, reason from their busy blocks — anything not listed as busy is open. You never write back to any of these systems — read-only, always. If you don't have enough information to answer, say so plainly instead of guessing.`;
+  const user = `ClarityHub pipelines:\n${JSON.stringify({ people, items }, null, 2)}\n\nCross-pipeline dependencies:\n${dependencies.length ? dependencies.map(d => `- ${d.from} depends on ${d.to}`).join('\n') : '(none detected)'}\n\nSalesforce deal context by deal name:\n${Object.keys(salesforceByDeal).length ? JSON.stringify(salesforceByDeal, null, 2) : '(none available)'}\n\nBox files by deal name:\n${Object.keys(boxByDeal).length ? JSON.stringify(boxByDeal, null, 2) : '(none available)'}\n\nOutlook availability by person:\n${Object.keys(outlookByPerson).length ? JSON.stringify(outlookByPerson, null, 2) : '(none available)'}\n\nQuestion: ${question}`;
+  try {
+    const text = await callClaude(system, user);
+    if (text) return { answer: text, live: true };
+  } catch (e) { /* fall through */ }
+  return { answer: fallbackEverything(question, context), live: false };
+}
+
+function fallbackEverything(question, { people, items, dependencies, salesforceByDeal, boxByDeal, outlookByPerson }) {
+  const q = question.toLowerCase();
+  const mentioned = people.find(p => q.includes(p.name.toLowerCase()) || q.includes(p.name.split(' ')[0].toLowerCase()));
+
+  if (mentioned && /(free|available|busy|schedule)/.test(q)) {
+    const cal = outlookByPerson[mentioned.id] || { today: [], tomorrow: [] };
+    const todayTxt = cal.today.length ? cal.today.map(b => `${b.time} (${b.subject})`).join(', ') : 'nothing on the calendar';
+    return `Live model not configured (set ANTHROPIC_API_KEY). Outlook for ${mentioned.name} today: ${todayTxt}. Anything outside those blocks is open. (Outlook)`;
+  }
+
+  const flagged = items.filter(i => i.status === 'block' || i.status === 'risk');
+  let answer = 'Live model not configured (set ANTHROPIC_API_KEY). Quick read from the data: ' +
+    (flagged.length
+      ? flagged.map(i => `${i.ownerName}'s "${i.title}" is ${STATUS_LABEL[i.status].toLowerCase()} — ${i.blocker || i.next}. (ClarityHub)`).join(' ')
+      : 'no items are currently blocked or at risk. (ClarityHub)');
+  if (dependencies.length) answer += ' Cross-pipeline chains: ' + dependencies.map(d => `${d.from} depends on ${d.to}`).join('; ') + '. (ClarityHub)';
+  const dealNames = Object.keys(salesforceByDeal);
+  if (dealNames.length) answer += ` Salesforce stages: ${dealNames.map(d => `${d} is in ${salesforceByDeal[d].stageName}`).join(', ')}. (Salesforce)`;
+  const boxDeals = Object.keys(boxByDeal).filter(d => boxByDeal[d].length);
+  if (boxDeals.length) answer += ` Box has files for: ${boxDeals.join(', ')}. (Box)`;
+  return answer;
+}
