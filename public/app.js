@@ -58,21 +58,44 @@ function showLogin(){
   $("#loginbox").classList.add("show");
   if(PEOPLE.length===0) return showAddPerson();
   $("#loginbox").innerHTML = `<h2>Who are you?</h2>
-    <div class="sub">Pick yourself to see the board and edit your own pipeline. (Prototype login — no password.)</div>
-    ${PEOPLE.map(p=>`<div class="who" onclick="login('${p.id}')">
+    <div class="sub">Pick yourself, then enter your password.</div>
+    ${PEOPLE.map(p=>`<div class="who" onclick="showPasswordStep('${p.id}')">
       <span class="avatar" style="background:${p.color}">${initials(p.name)}</span>
       <span><b>${p.name}</b><br><span style="color:var(--muted);font-size:11.5px">${p.role}</span></span></div>`).join("")}
     <div class="who" onclick="showAddPerson()" style="border-style:dashed;justify-content:center;color:var(--navy);font-weight:700">+ Add someone new</div>`;
+}
+
+function showPasswordStep(personId){
+  const p=PMAP[personId];
+  $("#loginbox").innerHTML = `<h2><span class="avatar" style="background:${p.color}">${initials(p.name)}</span> ${p.name}</h2>
+    <div class="sub">Enter your password to continue.</div>
+    <div class="editfield"><label>Password</label><input type="password" id="lp-password" onkeydown="if(event.key==='Enter')submitLogin('${personId}')"></div>
+    <div id="lp-error" style="color:var(--red);font-size:12px;margin-bottom:8px"></div>
+    <button class="btn" onclick="submitLogin('${personId}')">Log in</button>
+    <button class="btn ghost" onclick="showLogin()">Back</button>`;
+  setTimeout(()=>$("#lp-password")?.focus(), 0);
+}
+
+async function submitLogin(personId){
+  const password=$("#lp-password").value;
+  try{
+    await login(personId, password);
+  }catch(e){
+    $("#lp-error").textContent = (e.body && e.body.error) || 'Could not log in.';
+  }
 }
 
 function showAddPerson(){
   $("#loginscrim").classList.add("show");
   $("#loginbox").classList.add("show");
   $("#loginbox").innerHTML = `<h2>Add yourself</h2>
-    <div class="sub">No password needed for this prototype — just tell HilcoHub who you are.</div>
+    <div class="sub">Create a password to protect your pipeline — only you can edit your own items.</div>
     <div class="editfield"><label>Name</label><input id="np-name" placeholder="e.g. Jordan Lee"></div>
     <div class="editfield"><label>Role</label><input id="np-role" placeholder="e.g. Acquisitions Analyst"></div>
     <div class="editfield"><label>Team</label><select id="np-team">${TEAMS.map(t=>`<option value="${t.id}">${t.name}</option>`).join("")}</select></div>
+    <div class="editfield"><label>Password (min 4 characters)</label><input type="password" id="np-password"></div>
+    <div class="editfield"><label>Confirm password</label><input type="password" id="np-password2"></div>
+    <div id="np-error" style="color:var(--red);font-size:12px;margin-bottom:8px"></div>
     <button class="btn" onclick="addPerson()">Join HilcoHub</button>
     ${PEOPLE.length ? `<button class="btn ghost" onclick="showLogin()">Back</button>` : ''}`;
 }
@@ -81,13 +104,20 @@ async function addPerson(){
   const name=$("#np-name").value.trim(); if(!name) return alert("Name is required.");
   const role=$("#np-role").value.trim();
   const team=$("#np-team").value;
-  const p=await api('/api/people',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,role,team})});
+  const password=$("#np-password").value;
+  const password2=$("#np-password2").value;
+  if(password.length<4) return $("#np-error").textContent='Password must be at least 4 characters.';
+  if(password!==password2) return $("#np-error").textContent='Passwords do not match.';
+  let p;
+  try{
+    p=await api('/api/people',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,role,team,password})});
+  }catch(e){ return $("#np-error").textContent=(e.body && e.body.error) || 'Could not create account.'; }
   PEOPLE.push(p); PMAP[p.id]=p;
-  await login(p.id);
+  await login(p.id, password);
 }
 
-async function login(personId){
-  ME = await api('/api/login', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({personId})});
+async function login(personId, password){
+  ME = await api('/api/login', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({personId, password})});
   $("#loginscrim").classList.remove("show");
   $("#loginbox").classList.remove("show");
   renderWhoami(); renderSide(); renderMain();

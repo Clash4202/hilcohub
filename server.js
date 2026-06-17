@@ -8,6 +8,9 @@ import { itemFeedback, askAcross, askEverything } from './src/ai.js';
 import { fetchDealRecord } from './src/salesforce.js';
 import { fetchDealFiles } from './src/box.js';
 import { fetchAvailability } from './src/outlook.js';
+import { hashPassword, verifyPassword } from './src/auth.js';
+
+const PERSON_COLS = 'id,name,role,team,color'; // never select password_hash into a client-facing response
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -27,19 +30,22 @@ app.use(session({
 }));
 app.use(express.static(join(__dirname, 'public')));
 
-// Simple per-person login: no passwords (capstone demo), just "pick yourself" — the
-// session cookie is what enforces edit ownership afterward.
+// Per-person login with a real password (scrypt-hashed, never sent back to the client).
+// The session cookie is what enforces edit ownership afterward.
 function requireAuth(req, res, next) {
   if (!req.session.personId) return res.status(401).json({ error: 'not logged in' });
   next();
 }
 
 app.post('/api/login', (req, res) => {
-  const personId = req.body && req.body.personId;
+  const { personId, password } = req.body || {};
   const p = db.prepare('SELECT * FROM people WHERE id = ?').get(personId);
-  if (!p) return res.status(400).json({ error: 'unknown person' });
+  if (!p || !verifyPassword(password || '', p.password_hash)) {
+    return res.status(401).json({ error: 'incorrect name or password' });
+  }
   req.session.personId = p.id;
-  res.json(p);
+  const { password_hash, ...safe } = p;
+  res.json(safe);
 });
 
 app.post('/api/logout', (req, res) => {
@@ -47,14 +53,14 @@ app.post('/api/logout', (req, res) => {
 });
 
 app.get('/api/me', (req, res) => {
-  const p = req.session.personId && db.prepare('SELECT * FROM people WHERE id = ?').get(req.session.personId);
+  const p = req.session.personId && db.prepare(`SELECT ${PERSON_COLS} FROM people WHERE id = ?`).get(req.session.personId);
   if (!p) return res.status(401).json({ error: 'not logged in' });
   res.json(p);
 });
 
 // --- Read APIs ---
 app.get('/api/teams', (req, res) => res.json(db.prepare('SELECT * FROM teams').all()));
-app.get('/api/people', (req, res) => res.json(db.prepare('SELECT * FROM people').all()));
+app.get('/api/people', (req, res) => res.json(db.prepare(`SELECT ${PERSON_COLS} FROM people`).all()));
 
 const PERSON_COLORS = ['#2E6FA8', '#1f9d6b', '#8a5cc4', '#c98a17', '#d24b4b', '#3a6ea5', '#46b487', '#a85c9c'];
 
@@ -62,7 +68,9 @@ app.post('/api/people', (req, res) => {
   const b = req.body || {};
   const name = (b.name || '').trim();
   const team = b.team;
+  const password = b.password || '';
   if (!name) return res.status(400).json({ error: 'name required' });
+  if (password.length < 4) return res.status(400).json({ error: 'password must be at least 4 characters' });
   if (!db.prepare('SELECT id FROM teams WHERE id = ?').get(team)) return res.status(400).json({ error: 'unknown team' });
 
   let slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'person';
@@ -72,9 +80,9 @@ app.post('/api/people', (req, res) => {
   const count = db.prepare('SELECT COUNT(*) AS n FROM people').get().n;
   const color = PERSON_COLORS[count % PERSON_COLORS.length];
 
-  db.prepare('INSERT INTO people (id,name,role,team,color) VALUES (?,?,?,?,?)')
-    .run(id, name, b.role || 'Team member', team, color);
-  const created = db.prepare('SELECT * FROM people WHERE id = ?').get(id);
+  db.prepare('INSERT INTO people (id,name,role,team,color,password_hash) VALUES (?,?,?,?,?,?)')
+    .run(id, name, b.role || 'Team member', team, color, hashPassword(password));
+  const created = db.prepare(`SELECT ${PERSON_COLS} FROM people WHERE id = ?`).get(id);
   broadcast('people-changed', {});
   res.status(201).json(created);
 });
@@ -160,7 +168,7 @@ app.get('/api/items/:id/salesforce', async (req, res) => {
 app.post('/api/items/:id/feedback', async (req, res) => {
   const item = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
   if (!item) return res.status(404).json({ error: 'not found' });
-  const owner = db.prepare('SELECT * FROM people WHERE id = ?').get(item.owner);
+  const owner = db.prepare(`SELECT ${PERSON_COLS} FROM people WHERE id = ?`).get(item.owner);
   const sfRecord = await fetchDealRecord(item.deal);
   res.json(await itemFeedback(item, owner ? owner.name : item.owner, sfRecord));
 });

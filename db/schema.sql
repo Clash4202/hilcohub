@@ -1,4 +1,4 @@
--- ClarityHub schema. One model, separate per-person areas, shared visibility.
+-- HilcoHub schema. One model, separate per-person areas, shared visibility.
 CREATE TABLE IF NOT EXISTS teams (
   id    TEXT PRIMARY KEY,
   name  TEXT NOT NULL,
@@ -6,11 +6,12 @@ CREATE TABLE IF NOT EXISTS teams (
 );
 
 CREATE TABLE IF NOT EXISTS people (
-  id    TEXT PRIMARY KEY,
-  name  TEXT NOT NULL,
-  role  TEXT NOT NULL,
-  team  TEXT NOT NULL REFERENCES teams(id),
-  color TEXT NOT NULL
+  id            TEXT PRIMARY KEY,
+  name          TEXT NOT NULL,
+  role          TEXT NOT NULL,
+  team          TEXT NOT NULL REFERENCES teams(id),
+  color         TEXT NOT NULL,
+  password_hash TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS items (

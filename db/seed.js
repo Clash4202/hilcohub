@@ -7,11 +7,10 @@ import { getDb, DB_PATH } from '../src/db.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const db = getDb();
 
+// Drop and recreate (rather than CREATE TABLE IF NOT EXISTS + DELETE) so schema changes —
+// like adding a column — apply cleanly to an existing database on reseed.
+db.exec('DROP TABLE IF EXISTS items; DROP TABLE IF EXISTS people; DROP TABLE IF EXISTS teams;');
 db.exec(readFileSync(join(__dirname, 'schema.sql'), 'utf8'));
-db.exec('DELETE FROM items; DELETE FROM people; DELETE FROM teams;');
-// Reset the items autoincrement counter so item ids restart at 1 on every reseed —
-// item notes reference fixed ids like "Item #1", which must match across reseeds.
-db.exec("DELETE FROM sqlite_sequence WHERE name='items'");
 
 // Only teams are seeded — people and items start empty so a real office can add their own
 // people from the login screen ("+ Add yourself") and build their own pipelines from there.
