@@ -100,6 +100,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Bl
 .loginbox .sub{color:var(--muted);font-size:12.5px;margin-bottom:16px}
 .loginbox .who{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:9px;cursor:pointer;margin-bottom:8px}
 .loginbox .who:hover{background:var(--bg);border-color:var(--navy2)}
+.modalbox{width:440px}
+.modalbox h2{display:flex;align-items:center;gap:8px}
+.modalbox .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modalbox .actions{display:flex;gap:9px;margin-top:6px}
 .editfield{margin-bottom:10px}
 .editfield label{display:block;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
 .editfield input,.editfield select,.editfield textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit}

@@ -33,11 +33,16 @@ function connectLive(){
     ITEMS = await api('/api/items');
     renderSide();
     if(editing) return; // don't clobber an in-progress edit
-    renderMain();
     if(currentItem && $("#drawer").classList.contains("show")){
       const fresh = ITEMS.find(i=>i.id===currentItem.id);
-      if(fresh) openItem(fresh.id);
+      if(fresh) openItem(fresh.id); else closeDrawer();
     }
+    renderMain();
+  });
+  es.addEventListener('people-changed', async ()=>{
+    PEOPLE = await api('/api/people');
+    PMAP = Object.fromEntries(PEOPLE.map(p=>[p.id,p]));
+    renderSide();
   });
 }
 
@@ -51,11 +56,34 @@ function renderWhoami(){
 function showLogin(){
   $("#loginscrim").classList.add("show");
   $("#loginbox").classList.add("show");
+  if(PEOPLE.length===0) return showAddPerson();
   $("#loginbox").innerHTML = `<h2>Who are you?</h2>
     <div class="sub">Pick yourself to see the board and edit your own pipeline. (Prototype login — no password.)</div>
     ${PEOPLE.map(p=>`<div class="who" onclick="login('${p.id}')">
       <span class="avatar" style="background:${p.color}">${initials(p.name)}</span>
-      <span><b>${p.name}</b><br><span style="color:var(--muted);font-size:11.5px">${p.role}</span></span></div>`).join("")}`;
+      <span><b>${p.name}</b><br><span style="color:var(--muted);font-size:11.5px">${p.role}</span></span></div>`).join("")}
+    <div class="who" onclick="showAddPerson()" style="border-style:dashed;justify-content:center;color:var(--navy);font-weight:700">+ Add someone new</div>`;
+}
+
+function showAddPerson(){
+  $("#loginscrim").classList.add("show");
+  $("#loginbox").classList.add("show");
+  $("#loginbox").innerHTML = `<h2>Add yourself</h2>
+    <div class="sub">No password needed for this prototype — just tell ClarityHub who you are.</div>
+    <div class="editfield"><label>Name</label><input id="np-name" placeholder="e.g. Jordan Lee"></div>
+    <div class="editfield"><label>Role</label><input id="np-role" placeholder="e.g. Acquisitions Analyst"></div>
+    <div class="editfield"><label>Team</label><select id="np-team">${TEAMS.map(t=>`<option value="${t.id}">${t.name}</option>`).join("")}</select></div>
+    <button class="btn" onclick="addPerson()">Join ClarityHub</button>
+    ${PEOPLE.length ? `<button class="btn ghost" onclick="showLogin()">Back</button>` : ''}`;
+}
+
+async function addPerson(){
+  const name=$("#np-name").value.trim(); if(!name) return alert("Name is required.");
+  const role=$("#np-role").value.trim();
+  const team=$("#np-team").value;
+  const p=await api('/api/people',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,role,team})});
+  PEOPLE.push(p); PMAP[p.id]=p;
+  await login(p.id);
 }
 
 async function login(personId){
@@ -174,7 +202,10 @@ function openItem(id){
     <div class="kv"><div class="k">Next step</div><div class="v">${it.next}</div></div>
     <div class="kv"><div class="k">Context</div><div class="v">${it.note}</div></div>
     </div>
-    ${mine ? `<div style="margin-top:12px"><button class="btn ghost" onclick="editItem()">✎ Edit (this is your item)</button></div>` : ''}
+    ${mine ? `<div style="margin-top:12px;display:flex;gap:9px">
+        <button class="btn ghost" onclick="editItem()">✎ Edit (this is your item)</button>
+        <button class="btn ghost" style="color:var(--red)" onclick="deleteItem(${it.id})">🗑 Delete</button>
+      </div>` : ''}
     <div id="sfbox"></div>
     <div class="aibox">
       <div class="aihead"><span>✦</span> ClarityHub AI — clarity read</div>
@@ -230,12 +261,48 @@ async function saveItem(){
   }catch(e){ alert(e.body && e.body.error || 'Could not save — is this your item?'); }
 }
 
-async function createItem(){
-  const title=prompt("New item title:"); if(!title) return;
-  const deal=prompt("Deal / matter name (optional):")||'';
-  const body={title, deal, stage:'Intake', status:'on', updated:'just now', blocker:'', next:'', note:''};
+function closeModal(){ $("#modalscrim").classList.remove("show"); $("#modalbox").classList.remove("show"); }
+
+function createItem(){
+  $("#modalscrim").classList.add("show");
+  $("#modalbox").classList.add("show");
+  $("#modalbox").innerHTML = `<h2>✦ New pipeline item</h2>
+    <div class="sub">Added to ${ME.name.split(" ")[0]}'s pipeline. Visible to everyone on the Team Board.</div>
+    <div class="editfield"><label>Title</label><input id="ni-title" placeholder="e.g. Q3 lease audit — Cedar Park"></div>
+    <div class="editfield"><label>Deal / matter</label><input id="ni-deal" placeholder="optional"></div>
+    <div class="row2">
+      <div class="editfield"><label>Stage</label><select id="ni-stage">${STAGES.map(s=>`<option>${s}</option>`).join("")}</select></div>
+      <div class="editfield"><label>Status</label><select id="ni-status">${Object.entries(STATUS_LABEL).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div>
+    </div>
+    <div class="editfield"><label>Blocker (optional)</label><input id="ni-blocker"></div>
+    <div class="editfield"><label>Next step</label><input id="ni-next" placeholder="What happens next?"></div>
+    <div class="editfield"><label>Context</label><textarea id="ni-note" placeholder="Anything useful for teammates or the AI"></textarea></div>
+    <div class="actions">
+      <button class="btn" onclick="submitNewItem()">✦ Create item</button>
+      <button class="btn ghost" onclick="closeModal()">Cancel</button>
+    </div>`;
+  setTimeout(()=>$("#ni-title")?.focus(), 0);
+}
+
+async function submitNewItem(){
+  const title=$("#ni-title").value.trim();
+  if(!title) return alert("Title is required.");
+  const body={
+    title, deal:$("#ni-deal").value.trim(), stage:$("#ni-stage").value, status:$("#ni-status").value,
+    blocker:$("#ni-blocker").value.trim(), next:$("#ni-next").value.trim(), note:$("#ni-note").value.trim(),
+    updated:'just now',
+  };
   const created=await api('/api/items',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
   ITEMS.push(created);
+  closeModal();
+  renderSide(); renderMain();
+}
+
+async function deleteItem(id){
+  if(!confirm("Delete this item? This can't be undone.")) return;
+  await api(`/api/items/${id}`,{method:'DELETE'});
+  ITEMS=ITEMS.filter(i=>i.id!==id);
+  closeDrawer();
   renderSide(); renderMain();
 }
 function closeDrawer(){ editing=false; $("#scrim").classList.remove("show"); $("#drawer").classList.remove("show"); }

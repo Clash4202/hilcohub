@@ -54,6 +54,29 @@ app.get('/api/me', (req, res) => {
 app.get('/api/teams', (req, res) => res.json(db.prepare('SELECT * FROM teams').all()));
 app.get('/api/people', (req, res) => res.json(db.prepare('SELECT * FROM people').all()));
 
+const PERSON_COLORS = ['#2E6FA8', '#1f9d6b', '#8a5cc4', '#c98a17', '#d24b4b', '#3a6ea5', '#46b487', '#a85c9c'];
+
+app.post('/api/people', (req, res) => {
+  const b = req.body || {};
+  const name = (b.name || '').trim();
+  const team = b.team;
+  if (!name) return res.status(400).json({ error: 'name required' });
+  if (!db.prepare('SELECT id FROM teams WHERE id = ?').get(team)) return res.status(400).json({ error: 'unknown team' });
+
+  let slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'person';
+  let id = slug, n = 2;
+  while (db.prepare('SELECT id FROM people WHERE id = ?').get(id)) id = `${slug}-${n++}`;
+
+  const count = db.prepare('SELECT COUNT(*) AS n FROM people').get().n;
+  const color = PERSON_COLORS[count % PERSON_COLORS.length];
+
+  db.prepare('INSERT INTO people (id,name,role,team,color) VALUES (?,?,?,?,?)')
+    .run(id, name, b.role || 'Team member', team, color);
+  const created = db.prepare('SELECT * FROM people WHERE id = ?').get(id);
+  broadcast('people-changed', {});
+  res.status(201).json(created);
+});
+
 app.get('/api/items', (req, res) => {
   let sql = 'SELECT * FROM items', clauses = [], params = [];
   if (req.query.owner) { clauses.push('owner = ?'); params.push(req.query.owner); }
@@ -113,6 +136,15 @@ app.patch('/api/items/:id', requireAuth, (req, res) => {
     .run(m.owner, m.title, m.deal, m.stage, m.status, m.updated, m.blocker, m.next, m.note, m.id);
   broadcast('item-changed', { id: Number(req.params.id) });
   res.json(db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id));
+});
+
+app.delete('/api/items/:id', requireAuth, (req, res) => {
+  const cur = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
+  if (!cur) return res.status(404).json({ error: 'not found' });
+  if (cur.owner !== req.session.personId) return res.status(403).json({ error: 'not your item' });
+  db.prepare('DELETE FROM items WHERE id = ?').run(req.params.id);
+  broadcast('item-changed', { id: Number(req.params.id), deleted: true });
+  res.json({ ok: true });
 });
 
 // --- Salesforce (read-only) ---
