@@ -71,15 +71,18 @@ WAITING ON: <who or what it's waiting on, or "No one">`;
   return { ...scriptedFeedback(item, ownerName), live: false };
 }
 
-export async function askAcross(question, people, items) {
-  const system = `You are ClarityHub, the AI embedded in Hilco Real Estate's workflow platform. You can see every person's work pipeline (provided). Answer the question clearly in 2-4 sentences, referencing specific people, items, and blockers where relevant. Be direct and useful for a busy team.`;
-  const user = `Pipelines:\n${JSON.stringify({ people, items }, null, 2)}\n\nQuestion: ${question}`;
+export async function askAcross(question, people, items, dependencies = []) {
+  const system = `You are ClarityHub, the AI embedded in Hilco Real Estate's workflow platform. You can see every person's work pipeline and the cross-pipeline dependency chains between items (provided). Answer the question clearly in 2-4 sentences, referencing specific people, items, and blockers where relevant — and when one item depends on or blocks another (even across different people's pipelines), say so explicitly using the dependency list. Be direct and useful for a busy team.`;
+  const user = `Pipelines:\n${JSON.stringify({ people, items }, null, 2)}\n\nCross-pipeline dependencies (item A depends on item B):\n${dependencies.length ? dependencies.map(d => `- ${d.from} depends on ${d.to}`).join('\n') : '(none detected)'}\n\nQuestion: ${question}`;
   try {
     const text = await callClaude(system, user);
     if (text) return { answer: text, live: true };
   } catch (e) { /* fall through */ }
   const flagged = items.filter(i => i.status === 'block' || i.status === 'risk');
-  const answer = 'Live model not configured (set ANTHROPIC_API_KEY). Quick read from the data: ' +
+  let answer = 'Live model not configured (set ANTHROPIC_API_KEY). Quick read from the data: ' +
     flagged.map(i => `${i.ownerName}'s "${i.title}" is ${STATUS_LABEL[i.status].toLowerCase()} — ${i.blocker || i.next}.`).join(' ');
+  if (dependencies.length) {
+    answer += ' Cross-pipeline chains: ' + dependencies.map(d => `${d.from} depends on ${d.to}`).join('; ') + '.';
+  }
   return { answer, live: false };
 }

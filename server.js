@@ -70,8 +70,26 @@ app.post('/api/ask', async (req, res) => {
   const rows = db.prepare('SELECT * FROM items').all();
   const byId = Object.fromEntries(people.map(p => [p.id, p.name]));
   const items = rows.map(i => ({ ...i, ownerName: byId[i.owner] || i.owner }));
-  res.json(await askAcross(q, people, items));
+  res.json(await askAcross(q, people, items, buildDependencies(items)));
 });
+
+// Cross-pipeline dependency chains, derived from "Item #N" references in each item's note.
+function buildDependencies(items) {
+  const byId = Object.fromEntries(items.map(i => [i.id, i]));
+  const deps = [];
+  for (const item of items) {
+    const refs = [...item.note.matchAll(/Item #(\d+)/g)].map(m => Number(m[1]));
+    for (const refId of refs) {
+      const target = byId[refId];
+      if (!target) continue;
+      deps.push({
+        from: `${item.ownerName}'s "${item.title}" (#${item.id})`,
+        to: `${target.ownerName}'s "${target.title}" (#${target.id})`,
+      });
+    }
+  }
+  return deps;
+}
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
