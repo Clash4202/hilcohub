@@ -10,7 +10,7 @@ import { fetchDealFiles } from './src/box.js';
 import { fetchAvailability } from './src/outlook.js';
 import { hashPassword, verifyPassword } from './src/auth.js';
 
-const PERSON_COLS = 'id,name,role,team,color'; // never select password_hash into a client-facing response
+const PERSON_COLS = 'id,name,email,role,team,color'; // never select password_hash into a client-facing response
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -38,10 +38,10 @@ function requireAuth(req, res, next) {
 }
 
 app.post('/api/login', (req, res) => {
-  const { personId, password } = req.body || {};
-  const p = db.prepare('SELECT * FROM people WHERE id = ?').get(personId);
+  const { email, password } = req.body || {};
+  const p = db.prepare('SELECT * FROM people WHERE email = ?').get((email || '').trim().toLowerCase());
   if (!p || !verifyPassword(password || '', p.password_hash)) {
-    return res.status(401).json({ error: 'incorrect name or password' });
+    return res.status(401).json({ error: 'incorrect email or password' });
   }
   req.session.personId = p.id;
   const { password_hash, ...safe } = p;
@@ -67,11 +67,14 @@ const PERSON_COLORS = ['#2E6FA8', '#1f9d6b', '#8a5cc4', '#c98a17', '#d24b4b', '#
 app.post('/api/people', (req, res) => {
   const b = req.body || {};
   const name = (b.name || '').trim();
+  const email = (b.email || '').trim().toLowerCase();
   const team = b.team;
   const password = b.password || '';
   if (!name) return res.status(400).json({ error: 'name required' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'valid email required' });
   if (password.length < 4) return res.status(400).json({ error: 'password must be at least 4 characters' });
   if (!db.prepare('SELECT id FROM teams WHERE id = ?').get(team)) return res.status(400).json({ error: 'unknown team' });
+  if (db.prepare('SELECT id FROM people WHERE email = ?').get(email)) return res.status(400).json({ error: 'an account with that email already exists' });
 
   let slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'person';
   let id = slug, n = 2;
@@ -80,8 +83,8 @@ app.post('/api/people', (req, res) => {
   const count = db.prepare('SELECT COUNT(*) AS n FROM people').get().n;
   const color = PERSON_COLORS[count % PERSON_COLORS.length];
 
-  db.prepare('INSERT INTO people (id,name,role,team,color,password_hash) VALUES (?,?,?,?,?,?)')
-    .run(id, name, b.role || 'Team member', team, color, hashPassword(password));
+  db.prepare('INSERT INTO people (id,name,email,role,team,color,password_hash) VALUES (?,?,?,?,?,?,?)')
+    .run(id, name, email, b.role || 'Team member', team, color, hashPassword(password));
   const created = db.prepare(`SELECT ${PERSON_COLS} FROM people WHERE id = ?`).get(id);
   broadcast('people-changed', {});
   res.status(201).json(created);

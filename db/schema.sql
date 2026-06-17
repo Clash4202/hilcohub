@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS teams (
 CREATE TABLE IF NOT EXISTS people (
   id            TEXT PRIMARY KEY,
   name          TEXT NOT NULL,
+  email         TEXT NOT NULL UNIQUE,
   role          TEXT NOT NULL,
   team          TEXT NOT NULL REFERENCES teams(id),
   color         TEXT NOT NULL,
