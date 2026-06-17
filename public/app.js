@@ -100,7 +100,7 @@ async function logout(){
 
 function renderSide(){
   let h=`<div class="navitem ${view.type==='board'?'active':''}" onclick="go('board')"><span class="ic">▦</span>Team Board</div>
-  <div class="navitem ${view.type==='everything'?'active':''}" onclick="go('everything')"><span class="ic">✦</span>HilcoAI</div>`;
+  <div class="navitem ${view.type==='everything'?'active':''}" onclick="go('everything')"><span class="ic">✦</span>AskHilco</div>`;
   TEAMS.forEach(t=>{
     h+=`<div class="grouphead">${t.name}</div>`;
     PEOPLE.filter(p=>p.team===t.id).forEach(p=>{
@@ -197,7 +197,7 @@ const SUGGESTIONS = [
 let EVERYTHING_MESSAGES = [];
 
 function renderEverything(){
-  let h=`<div class="pagehead"><h1>HilcoAI</h1><span class="sub">One chat across ClarityHub, Salesforce, Box, and Outlook</span></div>
+  let h=`<div class="pagehead"><h1>AskHilco</h1><span class="sub">One chat across ClarityHub, Salesforce, Box, and Outlook</span></div>
   <div class="concept">Ask who's free, where a deal stands, or what documents exist — ClarityHub reads all four sources read-only and answers in one place, citing where each fact came from. Nothing is ever written back.</div>
   <div class="chatwrap">
     <div class="chatlog" id="chatlog">
