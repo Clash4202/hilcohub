@@ -1,4 +1,4 @@
-# ClarityHub
+# HilcoHub
 
 A unified AI workflow-visibility platform. **One AI model, every pipeline, total clarity.**
 
@@ -8,8 +8,8 @@ Team Board. The same embedded AI model gives a clear, consistent "clarity read" 
 item — where it stands, what's blocking it, and what's next — so the whole office reads status
 the same way.
 
-ClarityHub is designed to sit **alongside Salesforce**, not replace it: Salesforce tracks the
-deal/account record; ClarityHub tracks each person's work across every function and turns it
+HilcoHub is designed to sit **alongside Salesforce**, not replace it: Salesforce tracks the
+deal/account record; HilcoHub tracks each person's work across every function and turns it
 into plain-language status and feedback.
 
 ## Requirements
@@ -17,7 +17,7 @@ into plain-language status and feedback.
 - **Node.js 22.5 or newer** (uses Node's built-in SQLite — no native build, nothing to compile).
 
 The app has two parts: a **Team Board** (per-person pipelines + AI clarity reads) and
-**Ask Everything**, a single chat that reasons across ClarityHub, Salesforce, Box, and
+**Ask Everything**, a single chat that reasons across HilcoHub, Salesforce, Box, and
 Outlook — so "is someone free?" or "where does a deal stand?" doesn't require checking
 three different tools.
 
@@ -87,7 +87,7 @@ the AI is told never to suggest writing back to any of them.
 ### Ask Everything
 
 A second top-level tab, separate from the Team Board, with a chat interface backed by
-`POST /api/everything/ask`. It pulls ClarityHub pipeline data plus Salesforce/Box/Outlook
+`POST /api/everything/ask`. It pulls HilcoHub pipeline data plus Salesforce/Box/Outlook
 mock context into one AI call so a question like "is Maria free Thursday?" or "where does the
 Riverside deal stand?" can be answered without checking three different tools. Answers cite
 which source backed each claim.
@@ -111,7 +111,7 @@ which source backed each claim.
 | GET    | `/api/events`                | Server-Sent Events stream for live updates           |
 | POST   | `/api/items/:id/feedback`    | AI clarity read for one item                         |
 | POST   | `/api/ask`                   | AI answer across every pipeline                      |
-| POST   | `/api/everything/ask`        | AI answer across ClarityHub + Salesforce + Box + Outlook |
+| POST   | `/api/everything/ask`        | AI answer across HilcoHub + Salesforce + Box + Outlook |
 
 ## Environment variables
 

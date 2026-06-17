@@ -1,4 +1,4 @@
-// The embedded "one model" for ClarityHub.
+// The embedded "one model" for HilcoHub.
 // Every pipeline is read by the SAME model, so feedback stays consistent firm-wide.
 // If ANTHROPIC_API_KEY is set, this calls Claude live. Otherwise it falls back to a
 // deterministic rule-based "clarity read" so the app always works (e.g. in a demo).
@@ -55,7 +55,7 @@ function scriptedFeedback(item, ownerName) {
 }
 
 export async function itemFeedback(item, ownerName, sfRecord = null) {
-  const system = `You are ClarityHub, the AI assistant embedded in Hilco Real Estate's internal workflow platform. A teammate is looking at one work item and needs a clear, plain-language read anyone in the office could understand. If Salesforce deal context is provided, use it as read-only background (e.g. deal size, stage, close date) — never suggest writing back to Salesforce. Respond ONLY with these four labeled lines, each under 25 words, professional and direct:
+  const system = `You are HilcoHub, the AI assistant embedded in Hilco Real Estate's internal workflow platform. A teammate is looking at one work item and needs a clear, plain-language read anyone in the office could understand. If Salesforce deal context is provided, use it as read-only background (e.g. deal size, stage, close date) — never suggest writing back to Salesforce. Respond ONLY with these four labeled lines, each under 25 words, professional and direct:
 STATUS: <one sentence on where it stands>
 BLOCKER: <the blocker or main risk, or "None">
 NEXT STEP: <the single most important next action>
@@ -72,7 +72,7 @@ WAITING ON: <who or what it's waiting on, or "No one">`;
 }
 
 export async function askAcross(question, people, items, dependencies = [], salesforceByDeal = {}) {
-  const system = `You are ClarityHub, the AI embedded in Hilco Real Estate's workflow platform. You can see every person's work pipeline, the cross-pipeline dependency chains between items, and read-only Salesforce deal context (provided). Answer the question clearly in 2-4 sentences, referencing specific people, items, and blockers where relevant — and when one item depends on or blocks another (even across different people's pipelines), say so explicitly using the dependency list. Salesforce context is for background only — never suggest writing back to Salesforce. Be direct and useful for a busy team.`;
+  const system = `You are HilcoHub, the AI embedded in Hilco Real Estate's workflow platform. You can see every person's work pipeline, the cross-pipeline dependency chains between items, and read-only Salesforce deal context (provided). Answer the question clearly in 2-4 sentences, referencing specific people, items, and blockers where relevant — and when one item depends on or blocks another (even across different people's pipelines), say so explicitly using the dependency list. Salesforce context is for background only — never suggest writing back to Salesforce. Be direct and useful for a busy team.`;
   const user = `Pipelines:\n${JSON.stringify({ people, items }, null, 2)}\n\nCross-pipeline dependencies (item A depends on item B):\n${dependencies.length ? dependencies.map(d => `- ${d.from} depends on ${d.to}`).join('\n') : '(none detected)'}\n\nSalesforce deal context by deal name (read-only):\n${Object.keys(salesforceByDeal).length ? JSON.stringify(salesforceByDeal, null, 2) : '(none available)'}\n\nQuestion: ${question}`;
   try {
     const text = await callClaude(system, user);
@@ -87,19 +87,19 @@ export async function askAcross(question, people, items, dependencies = [], sale
   return { answer, live: false };
 }
 
-// "Ask Everything" — one chat that reasons across ClarityHub pipelines plus read-only
+// "Ask Everything" — one chat that reasons across HilcoHub pipelines plus read-only
 // Salesforce, Box, and Outlook context, so a teammate doesn't have to check three other
 // tools to find out where something stands or whether someone's free.
 export async function askEverything(question, context) {
   const { people, items, dependencies, salesforceByDeal, boxByDeal, outlookByPerson } = context;
-  const system = `You are ClarityHub's "Ask Everything" assistant at Hilco Real Estate. You can see, read-only:
-- ClarityHub: every person's work pipeline items, stages, blockers, and cross-pipeline dependencies
+  const system = `You are HilcoHub's "Ask Everything" assistant at Hilco Real Estate. You can see, read-only:
+- HilcoHub: every person's work pipeline items, stages, blockers, and cross-pipeline dependencies
 - Salesforce: deal/account stage, amount, close date
 - Box: which documents exist for each deal
 - Outlook: each person's busy calendar blocks for today and tomorrow
 
 Answer the question in 2-5 sentences, plain language, citing which source(s) backed each claim like "(Outlook)" or "(Salesforce)". If asked whether someone is free, reason from their busy blocks — anything not listed as busy is open. You never write back to any of these systems — read-only, always. If you don't have enough information to answer, say so plainly instead of guessing.`;
-  const user = `ClarityHub pipelines:\n${JSON.stringify({ people, items }, null, 2)}\n\nCross-pipeline dependencies:\n${dependencies.length ? dependencies.map(d => `- ${d.from} depends on ${d.to}`).join('\n') : '(none detected)'}\n\nSalesforce deal context by deal name:\n${Object.keys(salesforceByDeal).length ? JSON.stringify(salesforceByDeal, null, 2) : '(none available)'}\n\nBox files by deal name:\n${Object.keys(boxByDeal).length ? JSON.stringify(boxByDeal, null, 2) : '(none available)'}\n\nOutlook availability by person:\n${Object.keys(outlookByPerson).length ? JSON.stringify(outlookByPerson, null, 2) : '(none available)'}\n\nQuestion: ${question}`;
+  const user = `HilcoHub pipelines:\n${JSON.stringify({ people, items }, null, 2)}\n\nCross-pipeline dependencies:\n${dependencies.length ? dependencies.map(d => `- ${d.from} depends on ${d.to}`).join('\n') : '(none detected)'}\n\nSalesforce deal context by deal name:\n${Object.keys(salesforceByDeal).length ? JSON.stringify(salesforceByDeal, null, 2) : '(none available)'}\n\nBox files by deal name:\n${Object.keys(boxByDeal).length ? JSON.stringify(boxByDeal, null, 2) : '(none available)'}\n\nOutlook availability by person:\n${Object.keys(outlookByPerson).length ? JSON.stringify(outlookByPerson, null, 2) : '(none available)'}\n\nQuestion: ${question}`;
   try {
     const text = await callClaude(system, user);
     if (text) return { answer: text, live: true };
@@ -120,9 +120,9 @@ function fallbackEverything(question, { people, items, dependencies, salesforceB
   const flagged = items.filter(i => i.status === 'block' || i.status === 'risk');
   let answer = 'Live model not configured (set ANTHROPIC_API_KEY). Quick read from the data: ' +
     (flagged.length
-      ? flagged.map(i => `${i.ownerName}'s "${i.title}" is ${STATUS_LABEL[i.status].toLowerCase()} — ${i.blocker || i.next}. (ClarityHub)`).join(' ')
-      : 'no items are currently blocked or at risk. (ClarityHub)');
-  if (dependencies.length) answer += ' Cross-pipeline chains: ' + dependencies.map(d => `${d.from} depends on ${d.to}`).join('; ') + '. (ClarityHub)';
+      ? flagged.map(i => `${i.ownerName}'s "${i.title}" is ${STATUS_LABEL[i.status].toLowerCase()} — ${i.blocker || i.next}. (HilcoHub)`).join(' ')
+      : 'no items are currently blocked or at risk. (HilcoHub)');
+  if (dependencies.length) answer += ' Cross-pipeline chains: ' + dependencies.map(d => `${d.from} depends on ${d.to}`).join('; ') + '. (HilcoHub)';
   const dealNames = Object.keys(salesforceByDeal);
   if (dealNames.length) answer += ` Salesforce stages: ${dealNames.map(d => `${d} is in ${salesforceByDeal[d].stageName}`).join(', ')}. (Salesforce)`;
   const boxDeals = Object.keys(boxByDeal).filter(d => boxByDeal[d].length);

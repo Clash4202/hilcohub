@@ -179,7 +179,7 @@ app.post('/api/ask', async (req, res) => {
   res.json(await askAcross(q, people, items, buildDependencies(items), sfByDeal));
 });
 
-// --- Ask Everything: ClarityHub + Salesforce + Box + Outlook in one chat ---
+// --- Ask Everything: HilcoHub + Salesforce + Box + Outlook in one chat ---
 app.post('/api/everything/ask', async (req, res) => {
   const q = (req.body && req.body.question || '').trim();
   if (!q) return res.status(400).json({ error: 'question required' });
@@ -224,6 +224,6 @@ function buildDependencies(items) {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   const live = process.env.ANTHROPIC_API_KEY ? 'LIVE (Claude)' : 'fallback (no API key)';
-  console.log(`\n  ClarityHub running → http://localhost:${PORT}`);
+  console.log(`\n  HilcoHub running → http://localhost:${PORT}`);
   console.log(`  Embedded AI: ${live}\n`);
 });

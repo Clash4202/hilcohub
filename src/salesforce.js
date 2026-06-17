@@ -1,5 +1,5 @@
-// Read-only Salesforce sync: pulls deal/account context into ClarityHub so the AI can
-// reference it, but never writes back. ClarityHub sits alongside Salesforce, not on top
+// Read-only Salesforce sync: pulls deal/account context into HilcoHub so the AI can
+// reference it, but never writes back. HilcoHub sits alongside Salesforce, not on top
 // of the deal record.
 //
 // MOCKED for now — no Salesforce sandbox/API credentials available yet. Records are

@@ -69,11 +69,11 @@ function showAddPerson(){
   $("#loginscrim").classList.add("show");
   $("#loginbox").classList.add("show");
   $("#loginbox").innerHTML = `<h2>Add yourself</h2>
-    <div class="sub">No password needed for this prototype — just tell ClarityHub who you are.</div>
+    <div class="sub">No password needed for this prototype — just tell HilcoHub who you are.</div>
     <div class="editfield"><label>Name</label><input id="np-name" placeholder="e.g. Jordan Lee"></div>
     <div class="editfield"><label>Role</label><input id="np-role" placeholder="e.g. Acquisitions Analyst"></div>
     <div class="editfield"><label>Team</label><select id="np-team">${TEAMS.map(t=>`<option value="${t.id}">${t.name}</option>`).join("")}</select></div>
-    <button class="btn" onclick="addPerson()">Join ClarityHub</button>
+    <button class="btn" onclick="addPerson()">Join HilcoHub</button>
     ${PEOPLE.length ? `<button class="btn ghost" onclick="showLogin()">Back</button>` : ''}`;
 }
 
@@ -141,7 +141,7 @@ function renderBoard(){
   if(view.statusFilter!=='all') items=items.filter(i=>i.status===view.statusFilter);
   const on=ITEMS.filter(i=>i.status==='on').length, risk=ITEMS.filter(i=>i.status==='risk').length, block=ITEMS.filter(i=>i.status==='block').length;
   let h=`<div class="pagehead"><h1>Team Board</h1><span class="sub">Everyone's work, in one shared view</span></div>
-  <div class="concept">One AI model powers every person's pipeline — <b>separate areas, one brain</b>. Anyone in the office can see where each piece of work stands, what's blocking it, and what's next. ClarityHub sits alongside Salesforce, not on top of the deal record.</div>
+  <div class="concept">One AI model powers every person's pipeline — <b>separate areas, one brain</b>. Anyone in the office can see where each piece of work stands, what's blocking it, and what's next. HilcoHub sits alongside Salesforce, not on top of the deal record.</div>
   <div class="stats">
     <div class="stat g"><div class="n">${on}</div><div class="l">On track</div></div>
     <div class="stat a"><div class="n">${risk}</div><div class="l">At risk</div></div>
@@ -149,7 +149,7 @@ function renderBoard(){
     <div class="stat"><div class="n">${ITEMS.length}</div><div class="l">Total items</div></div>
   </div>
   <div class="askbar">
-    <h3>✦ Ask ClarityHub</h3>
+    <h3>✦ Ask HilcoHub</h3>
     <div class="sub" style="color:var(--muted);font-size:12.5px">One model reads across every pipeline. Ask anything about where work stands.</div>
     <div class="row">
       <input id="askq" placeholder="e.g. What's blocking the Riverside disposition? Who is waiting on whom?" onkeydown="if(event.key==='Enter')askGlobal()">
@@ -177,7 +177,7 @@ function renderPerson(){
      <div><h1 style="margin-bottom:0">${p.name}</h1></div>
      <span class="sub">${p.role} · ${TEAMS.find(t=>t.id===p.team).name}</span>
      ${mine ? `<button class="btn" style="margin-left:auto" onclick="createItem()">+ New item</button>` : ''}</div>
-   <div class="concept">${p.name.split(" ")[0]}'s personal pipeline — their own "area" inside ClarityHub. The same AI model gives feedback here as everywhere else, so the whole office reads status the same way.</div>
+   <div class="concept">${p.name.split(" ")[0]}'s personal pipeline — their own "area" inside HilcoHub. The same AI model gives feedback here as everywhere else, so the whole office reads status the same way.</div>
    <div class="board">`;
   STAGES.forEach(st=>{
     const col=items.filter(i=>i.stage===st);
@@ -197,8 +197,8 @@ const SUGGESTIONS = [
 let EVERYTHING_MESSAGES = [];
 
 function renderEverything(){
-  let h=`<div class="pagehead"><h1>AskHilco</h1><span class="sub">One chat across ClarityHub, Salesforce, Box, and Outlook</span></div>
-  <div class="concept">Ask who's free, where a deal stands, or what documents exist — ClarityHub reads all four sources read-only and answers in one place, citing where each fact came from. Nothing is ever written back.</div>
+  let h=`<div class="pagehead"><h1>AskHilco</h1><span class="sub">One chat across HilcoHub, Salesforce, Box, and Outlook</span></div>
+  <div class="concept">Ask who's free, where a deal stands, or what documents exist — HilcoHub reads all four sources read-only and answers in one place, citing where each fact came from. Nothing is ever written back.</div>
   <div class="chatwrap">
     <div class="chatlog" id="chatlog">
       ${EVERYTHING_MESSAGES.length===0 ? `<div class="chatempty">
@@ -216,8 +216,8 @@ function renderEverything(){
 }
 
 function chatBubble(m){
-  if(m.thinking) return `<div class="msg ai"><div class="bubble thinking"><span class="spin"></span>Reading ClarityHub, Salesforce, Box, and Outlook…</div></div>`;
-  return `<div class="msg ${m.role}"><div class="bubble">${m.text}${m.role==='ai'?`<div class="note">${m.live?'Live — Salesforce, Box, Outlook, ClarityHub':'Rule-based fallback — set ANTHROPIC_API_KEY for live AI'}</div>`:''}</div></div>`;
+  if(m.thinking) return `<div class="msg ai"><div class="bubble thinking"><span class="spin"></span>Reading HilcoHub, Salesforce, Box, and Outlook…</div></div>`;
+  return `<div class="msg ${m.role}"><div class="bubble">${m.text}${m.role==='ai'?`<div class="note">${m.live?'Live — Salesforce, Box, Outlook, HilcoHub':'Rule-based fallback — set ANTHROPIC_API_KEY for live AI'}</div>`:''}</div></div>`;
 }
 
 function askSuggestion(text){ $("#everyq").value=text; sendEverything(); }
@@ -262,7 +262,7 @@ function openItem(id){
       </div>` : ''}
     <div id="sfbox"></div>
     <div class="aibox">
-      <div class="aihead"><span>✦</span> ClarityHub AI — clarity read</div>
+      <div class="aihead"><span>✦</span> HilcoHub AI — clarity read</div>
       <div class="aibody" id="aibody">
         <button class="btn" id="fbbtn" onclick="getFeedback()">✦ Generate AI feedback</button>
         <div class="note">Generated by one shared model. Every pipeline is read by the same AI, so feedback stays consistent firm-wide.</div>
@@ -282,7 +282,7 @@ async function loadSalesforce(itemId){
       <div class="kv"><div class="k">Stage</div><div class="v">${sf.stageName}</div></div>
       <div class="kv"><div class="k">Amount</div><div class="v">$${sf.amount.toLocaleString()}</div></div>
       <div class="kv"><div class="k">Close date</div><div class="v">${sf.closeDate}</div></div>
-      <div class="note">Pulled from Salesforce for context only — ClarityHub never writes back to the deal record.</div>
+      <div class="note">Pulled from Salesforce for context only — HilcoHub never writes back to the deal record.</div>
     </div>
   </div>`;
 }
@@ -363,7 +363,7 @@ function closeDrawer(){ editing=false; $("#scrim").classList.remove("show"); $("
 
 async function getFeedback(){
   const it=currentItem;
-  $("#aibody").innerHTML=`<div class="thinking"><span class="spin"></span>ClarityHub is reading this work item…</div>`;
+  $("#aibody").innerHTML=`<div class="thinking"><span class="spin"></span>HilcoHub is reading this work item…</div>`;
   let fb;
   try{ fb=await api(`/api/items/${it.id}/feedback`,{method:'POST'}); }
   catch(e){ fb={status:'',blocker:it.blocker||'None',next:it.next,waiting:'—',live:false}; }
@@ -371,14 +371,14 @@ async function getFeedback(){
   $("#aibody").innerHTML=
     row("Status",fb.status)+row("Blocker",fb.blocker)+row("Next step",fb.next)+row("Waiting on",fb.waiting)+
     `<div style="margin-top:12px"><button class="btn ghost" onclick="getFeedback()">↻ Re-run</button></div>
-     <div class="note">${fb.live?'Generated live by ClarityHub&rsquo;s shared model (Claude).':'Rule-based read — set ANTHROPIC_API_KEY in .env for live AI.'}</div>`;
+     <div class="note">${fb.live?'Generated live by HilcoHub&rsquo;s shared model (Claude).':'Rule-based read — set ANTHROPIC_API_KEY in .env for live AI.'}</div>`;
 }
 
 async function askGlobal(){
   const q=$("#askq").value.trim(); if(!q) return;
   const ans=$("#askans"), btn=$("#askbtn");
   btn.disabled=true; ans.classList.add("show");
-  ans.innerHTML=`<div class="thinking"><span class="spin"></span>ClarityHub is reading across every pipeline…</div>`;
+  ans.innerHTML=`<div class="thinking"><span class="spin"></span>HilcoHub is reading across every pipeline…</div>`;
   try{
     const r=await api('/api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:q})});
     ans.textContent=r.answer||"No response.";

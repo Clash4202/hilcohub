@@ -1,7 +1,7 @@
 {
   "name": "clarityhub",
   "version": "0.1.0",
-  "description": "ClarityHub — a unified AI workflow-visibility platform. One model, every pipeline.",
+  "description": "HilcoHub — a unified AI workflow-visibility platform. One model, every pipeline.",
   "type": "module",
   "main": "server.js",
   "engines": {
