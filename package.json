@@ -1,0 +1,16 @@
+{
+  "name": "clarityhub",
+  "version": "0.1.0",
+  "description": "ClarityHub — a unified AI workflow-visibility platform. One model, every pipeline.",
+  "type": "module",
+  "main": "server.js",
+  "engines": { "node": ">=22.5.0" },
+  "scripts": {
+    "seed": "node --experimental-sqlite db/seed.js",
+    "start": "node --experimental-sqlite server.js",
+    "dev": "node --experimental-sqlite --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
